@@ -1,511 +1,244 @@
-<template>
-  <div>
-    <!-- Page Header -->
-    <div class="flex justify-between items-center mb-6">
-      <div>
-        <h2 class="text-2xl font-bold">Service Teams</h2>
-        <p class="text-gray-500 text-sm">Manage service teams, members, and team leaders</p>
-      </div>
-
-      <Button variant="primary" @click="handleCreateTeam"> + Create Team </Button>
-    </div>
-
-    <!-- Teams Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <div v-for="team in teams" :key="team.id" class="bg-white rounded-lg shadow p-6">
-        <!-- Team Header -->
-        <div class="flex justify-between items-start mb-4">
-          <div>
-            <h3 class="text-lg font-semibold">
-              {{ team.name }}
-            </h3>
-
-            <p class="text-sm text-gray-500">
-              {{ team.employees?.length || 0 }} members
-            </p>
-          </div>
-
-          <div class="flex gap-2">
-            <button class="text-blue-600 hover:text-blue-800" @click="editTeam(team)">
-              <PencilSquareIcon class="w-5 h-5" />
-            </button>
-
-            <button class="text-red-600 hover:text-red-800" @click="deleteTeam(team)">
-              <TrashIcon class="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-
-        <!-- Team Members -->
-        <div
-          v-for="member in [...(team.employees || [])].sort((a, b) => {
-            if (team.leader && a.id === team.leader.id) return -1
-            if (team.leader && b.id === team.leader.id) return 1
-            return 0
-          })"
-          :key="member.id"
-          class="bg-gray-50 rounded-md p-3 flex items-center justify-between mb-2"
-        >
-          <!-- Left -->
-          <div class="flex items-center gap-2">
-            <StarIcon
-              v-if="team.leader && member.id === team.leader.id"
-              class="w-4 h-4 text-amber-500"
-            />
-            <div>
-              <p class="font-medium">
-                {{ member.first_name }} {{ member.last_name }}
-              </p>
-
-              <p class="text-sm text-gray-500">
-                {{ member.job_title || 'Team Member' }}
-              </p>
-            </div>
-          </div>
-
-          <!-- Right -->
-          <div class="flex gap-2 shrink-0">
-            <button
-              class="text-blue-600 hover:text-blue-800"
-              @click.stop="editMember(team, member)"
-            >
-              <PencilSquareIcon class="w-4 h-4" />
-            </button>
-
-            <button
-              class="text-red-600 hover:text-red-800"
-              @click.stop="deleteMember(team, member)"
-            >
-              <TrashIcon class="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <!-- Add Member Button -->
-        <button
-          class="mt-4 w-full border border-gray-300 rounded-md py-2 text-sm hover:bg-gray-50 flex justify-center items-center gap-2"
-          @click="openAddMember(team)"
-        >
-          + Add Member
-        </button>
-      </div>
-    </div>
-
-    <!-- Create / Edit Team Modal -->
-    <Modal v-model:isOpen="showTeamModal" title="Service Team">
-      <Input label="Team Name" v-model="teamForm.name" placeholder="Enter team name" />
-
-      <div class="mb-4">
-        <label class="block text-sm font-medium mb-1">Team Leader</label>
-        <select v-model="teamForm.leader_employee_id" class="w-full border rounded-md p-2">
-          <option :value="null">No Leader</option>
-          <option v-for="employee in employees" :key="employee.id" :value="employee.id">
-            {{ employee.first_name }} {{ employee.last_name }}
-          </option>
-        </select>
-      </div>
-      <template #footer>
-        <div class="flex gap-2 w-full">
-          <Button variant="primary" class="w-[80%]" @click="saveTeam"> Save Team </Button>
-
-          <Button variant="secondary" class="w-[20%]" @click="showTeamModal = false">
-            Cancel
-          </Button>
-        </div>
-      </template>
-    </Modal>
-
-    <!-- Add Member Modal -->
-    <Modal v-model:isOpen="showMemberModal" title="Add Team Member">
-      <div class="space-y-4">
-        <div>
-          <label class="block text-sm font-medium mb-1"> Select Employee </label>
-
-          <select v-model="memberForm.employee_id" class="w-full border rounded-md p-2 mb-2">
-            <option :value="null">Choose an employee</option>
-            <option v-for="employee in employees" :key="employee.id" :value="employee.id">
-              {{ employee.first_name }} {{ employee.last_name }}
-            </option>
-          </select>
-          <div class="flex items-center gap-2">
-            <input
-              type="checkbox"
-              v-model="memberForm.is_leader"
-              :disabled="
-                currentTeam?.leader_employee_id &&
-                currentTeam.leader_employee_id !== memberForm.employee_id
-              "
-              class="w-4 h-4"
-            />
-
-            <span class="text-sm text-gray-700"> Set as Team Leader </span>
-          </div>
-        </div>
-      </div>
-
-      <template #footer>
-        <div class="flex gap-2 w-full">
-          <Button variant="primary" class="w-[80%]" @click="addMember"> Add Member </Button>
-
-          <Button variant="secondary" class="w-[20%]" @click="showMemberModal = false">
-            Cancel
-          </Button>
-        </div>
-      </template>
-    </Modal>
-
-    <!-- Edit Member Modal --><Modal v-model:isOpen="showEditMemberModal" title="Edit Team Member">
-      <div class="space-y-4">
-        <div>
-          <p class="text-sm text-gray-600 mb-2">
-            <strong>{{ editingMember?.first_name }} {{ editingMember?.last_name }}</strong>
-          </p>
-          <p class="text-xs text-gray-500 mb-4">
-            Job Title: {{ editingMember?.job_title || 'N/A' }}
-          </p>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <input type="checkbox" v-model="editMemberForm.is_leader" class="w-4 h-4" />
-
-          <span class="text-sm text-gray-700"> Set as Team Leader </span>
-        </div>
-      </div>
-
-      <template #footer>
-        <div class="flex gap-2 w-full">
-          <Button variant="primary" class="w-[80%]" @click="updateMember"> Save Changes </Button>
-
-          <Button variant="secondary" class="w-[20%]" @click="showEditMemberModal = false">
-            Cancel
-          </Button>
-        </div>
-      </template>
-    </Modal>
-
-    <!-- Delete Team Modal -->
-    <ConfirmDelete
-      v-model:isOpen="showDeleteModal"
-      title="Delete Service Team"
-      :productName="teamToDelete?.name"
-      @confirm="confirmDelete"
-    />
-
-    <!-- Confirm Remove Member Modal -->
-
-    <ConfirmDelete
-      v-model:isOpen="showDeleteMemberModal"
-      title="Remove Team Member"
-      :productName="memberToDelete?.full_name"
-      @confirm="confirmDeleteMember"
-    />
-  </div>
-</template>
-
 <script setup>
-// Imports
-
-import { ref, onMounted } from 'vue'
-
+import { computed } from 'vue'
+import { PlusIcon, StarIcon, UserGroupIcon } from '@heroicons/vue/24/outline'
+import { useRecords } from '@/composables/useRecords'
+import { person } from '@/format'
+import PageHeader from '@/components/PageHeader.vue'
+import DataState from '@/components/DataState.vue'
+import RowActions from '@/components/RowActions.vue'
 import Button from '@/components/Button.vue'
 import Input from '@/components/Input.vue'
-import Modal from '@/components/Modal.vue'
-import ConfirmDelete from '@/components/ConfirmDelete.vue'
+import RecordDialog from '@/components/RecordDialog.vue'
 
-import { PencilSquareIcon, TrashIcon } from '@heroicons/vue/24/outline'
-import { StarIcon } from '@heroicons/vue/24/solid'
-
-// Reactive state
-
-const teams = ref([])
-const employees = ref([])
-
-const showTeamModal = ref(false)
-const showMemberModal = ref(false)
-const showDeleteModal = ref(false)
-
-const editingTeam = ref(null)
-const currentTeam = ref(null)
-
-const teamToDelete = ref(null)
-const memberToDelete = ref(null)
-const teamForMemberDelete = ref(null)
-const showDeleteMemberModal = ref(false)
-
-const showEditMemberModal = ref(false)
-
-const editingMember = ref(null)
-
-const editMemberForm = ref({
-  is_leader: false,
-})
-
-// Forms
-
-const teamForm = ref({
-  name: '',
-  leader_employee_id: null,
-})
-
-const memberForm = ref({
-  employee_id: null,
-  is_leader: false,
-})
-
-// API base
-
-const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1').replace(
-  /\/$/,
-  '',
-)
-
-// Load Teams
-
-const loadTeams = async () => {
-  const token = localStorage.getItem('token')
-
-  const res = await fetch(`${API_BASE_URL}/service-teams`, {
-    headers: { Authorization: `Bearer ${token}` },
-  })
-
-  const data = await res.json()
-  console.log(data)
-  teams.value = data.data
+const teams = useRecords('service-teams', 'Team', ['employees'])
+const source = teams.source
+const employees = computed(() => teams.options.data?.employees || [])
+const form = computed(() => teams.form)
+function leader(team) {
+  return team.leader_employee_id ?? team.leader?.id ?? null
 }
-
-// Load Employees
-
-const loadEmployees = async () => {
-  const token = localStorage.getItem('token')
-
-  const res = await fetch(`${API_BASE_URL}/employees`, {
-    headers: { Authorization: `Bearer ${token}` },
-  })
-
-  const data = await res.json()
-  console.log(data)
-  employees.value = data.data
+function memberIds(team) {
+  return team.employees?.map((m) => m.id) || []
 }
-
-// Create Team
-
-const handleCreateTeam = () => {
-  editingTeam.value = null
-  teamForm.value = {
-    name: '',
-    leader_employee_id: null,
-  }
-
-  showTeamModal.value = true
+function members(team) {
+  return [...(team.employees || [])].sort(
+    (a, b) => Number(b.id === leader(team)) - Number(a.id === leader(team)),
+  )
 }
-
-// Save Team
-
-const saveTeam = async () => {
-  const token = localStorage.getItem('token')
-
-  const method = editingTeam.value ? 'PUT' : 'POST'
-
-  const url = editingTeam.value
-    ? `${API_BASE_URL}/service-teams/${editingTeam.value.id}`
-    : `${API_BASE_URL}/service-teams`
-
-  await fetch(url, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
+function edit(team = {}) {
+  teams.edit(
+    { name: team.name || '', leader_employee_id: leader(team), member_ids: memberIds(team) },
+    team.id,
+  )
+}
+function editMember(team, member) {
+  teams.edit(
+    { employee_id: member?.id ?? null, is_leader: member ? member.id === leader(team) : false },
+    team.id,
+    {
+      team,
+      member,
+      title: member ? 'Edit team member' : 'Add team member',
+      verb: member ? 'Save changes' : 'Add member',
+      message: member ? 'Member updated.' : 'Member added.',
+      body: (values) => ({
+        name: team.name,
+        member_ids: member ? memberIds(team) : [...memberIds(team), values.employee_id],
+        leader_employee_id: values.is_leader
+          ? values.employee_id
+          : leader(team) === values.employee_id
+            ? null
+            : leader(team),
+      }),
     },
-    body: JSON.stringify({
-      name: teamForm.value.name,
-      leader_employee_id: teamForm.value.leader_employee_id,
-      member_ids: editingTeam.value ? editingTeam.value.employees.map(e => e.id) : [],
+  )
+}
+function removeMember(team, member) {
+  teams.remove(team, person(member), {
+    title: 'Remove team member?',
+    verb: 'Remove',
+    message: 'Member removed.',
+    description:
+      'Remove ' +
+      person(member) +
+      ' from ' +
+      team.name +
+      '? Their employee profile will stay in the workspace.',
+    body: () => ({
+      name: team.name,
+      member_ids: memberIds(team).filter((id) => id !== member.id),
+      leader_employee_id: leader(team) === member.id ? null : leader(team),
     }),
   })
-
-  showTeamModal.value = false
-
-  loadTeams()
 }
-
-// Edit Team
-
-const editTeam = (team) => {
-  editingTeam.value = team
-
-  teamForm.value = {
-    name: team.name,
-    leader_employee_id: team.leader_employee_id || null,
-  }
-
-  showTeamModal.value = true
-}
-
-// Delete Team
-
-const deleteTeam = (team) => {
-  teamToDelete.value = team
-  showDeleteModal.value = true
-}
-
-// Confirm Delete Team
-
-const confirmDelete = async () => {
-  const token = localStorage.getItem('token')
-
-  await fetch(`${API_BASE_URL}/service-teams/${teamToDelete.value.id}`, {
-    method: 'DELETE',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  })
-
-  showDeleteModal.value = false
-
-  loadTeams()
-}
-
-// Add Member
-
-const openAddMember = (team) => {
-  currentTeam.value = team
-  memberForm.value = {
-    employee_id: null,
-    is_leader: false,
-  }
-
-  showMemberModal.value = true
-}
-
-const addMember = async () => {
-  const token = localStorage.getItem('token')
-
-  const team = currentTeam.value
-
-  const memberIds = [...(team.employees?.map((m) => m.id) || []), memberForm.value.employee_id]
-
-  const leaderId = memberForm.value.is_leader
-    ? memberForm.value.employee_id
-    : team.leader_employee_id
-
-  await fetch(`${API_BASE_URL}/service-teams/${team.id}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      name: team.name,
-      member_ids: memberIds,
-      leader_employee_id: leaderId,
-    }),
-  })
-
-  showMemberModal.value = false
-
-  loadTeams()
-}
-
-// Edit Member
-
-const editMember = (team, member) => {
-  editingTeam.value = team
-  editingMember.value = member
-
-  editMemberForm.value = {
-    is_leader: team.leader && team.leader.id === member.id,
-  }
-
-  showEditMemberModal.value = true
-}
-
-// Delete Member
-
-const deleteMember = (team, member) => {
-  teamForMemberDelete.value = team
-  memberToDelete.value = member
-  showDeleteMemberModal.value = true
-}
-
-// Update Member
-
-const updateMember = async () => {
-  const token = localStorage.getItem('token')
-
-  const team = editingTeam.value
-  const member = editingMember.value
-
-  try {
-    // Update leader if needed
-    const leaderId = editMemberForm.value.is_leader
-      ? member.id
-      : team.leader && team.leader.id === member.id
-        ? null
-        : team.leader_employee_id
-
-    const teamPayload = {
-      name: team.name,
-      member_ids: team.employees.map((m) => m.id),
-      leader_employee_id: leaderId,
-    }
-
-    const teamRes = await fetch(`${API_BASE_URL}/service-teams/${team.id}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(teamPayload),
-    })
-
-    if (!teamRes.ok) {
-      const err = await teamRes.json()
-      console.error('Team update failed:', err)
-      return
-    }
-
-    showEditMemberModal.value = false
-
-    await loadTeams()
-  } catch (error) {
-    console.error('Update member error:', error)
-  }
-}
-
-// Confirm Delete Member
-
-const confirmDeleteMember = async () => {
-  const token = localStorage.getItem('token')
-
-  const team = teamForMemberDelete.value
-  const member = memberToDelete.value
-
-  const updatedMembers = team.employees.filter((m) => m.id !== member.id).map((m) => m.id)
-
-  const leaderId = team.leader_employee_id === member.id ? null : team.leader_employee_id
-
-  await fetch(`${API_BASE_URL}/service-teams/${team.id}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      name: team.name,
-      member_ids: updatedMembers,
-      leader_employee_id: leaderId,
-    }),
-  })
-
-  showDeleteMemberModal.value = false
-
-  loadTeams()
-}
-
-// Lifecycle
-
-onMounted(() => {
-  loadTeams()
-  loadEmployees()
-})
 </script>
+
+<template>
+  <PageHeader
+    title="Service teams"
+    subtitle="Organize employees into teams and choose team leaders."
+    add="Add team"
+    @add="edit()"
+  />
+  <DataState
+    v-if="source.failure || !source.data?.length"
+    class="panel"
+    :loading="source.loading"
+    :failure="source.failure"
+    empty="No service teams yet"
+    @retry="source.reload"
+  />
+  <div v-else class="teams">
+    <article
+      v-for="(team, i) in source.data"
+      :key="team.id"
+      class="panel enter"
+      :style="{ '--delay': Math.min(i, 6) * 0.055 + 's' }"
+    >
+      <header>
+        <span class="team-icon"><UserGroupIcon /></span>
+        <div>
+          <h2>{{ team.name }}</h2>
+          <p class="muted">
+            {{ team.employees?.length || 0 }}
+            {{ team.employees?.length === 1 ? 'member' : 'members' }}
+          </p>
+        </div>
+        <RowActions :name="team.name" @edit="edit(team)" @delete="teams.remove(team, team.name)" />
+      </header>
+      <ul>
+        <li v-for="member in members(team)" :key="member.id">
+          <div>
+            <strong>{{ person(member) }}</strong
+            ><span v-if="member.id === leader(team)" class="leader"><StarIcon /> Leader</span>
+            <p class="muted">{{ member.job_title || 'Team member' }}</p>
+          </div>
+          <RowActions
+            :name="person(member)"
+            remove
+            @edit="editMember(team, member)"
+            @delete="removeMember(team, member)"
+          />
+        </li>
+      </ul>
+      <Button class="w-full" @click="editMember(team)"><PlusIcon />Add member</Button>
+    </article>
+  </div>
+  <RecordDialog :record="teams">
+    <template v-if="!teams.dialog.team">
+      <Input
+        label="Team name"
+        name="name"
+        v-model="form.name"
+        placeholder="Enter team name"
+        required
+      />
+      <Input
+        label="Team leader"
+        name="leader_employee_id"
+        type="select"
+        v-model="form.leader_employee_id"
+      >
+        <option :value="null">No leader</option>
+        <option v-for="employee in employees" :key="employee.id" :value="employee.id">
+          {{ person(employee) }}
+        </option>
+      </Input>
+    </template>
+    <template v-else>
+      <p class="muted">{{ teams.dialog.team.name }}</p>
+      <strong v-if="teams.dialog.member"
+        >{{ person(teams.dialog.member) }} ·
+        {{ teams.dialog.member.job_title || 'Team member' }}</strong
+      >
+      <Input
+        v-else
+        label="Employee"
+        name="employee_id"
+        type="select"
+        v-model="form.employee_id"
+        required
+      >
+        <option disabled :value="null">Select an employee</option>
+        <option
+          v-for="employee in employees"
+          :key="employee.id"
+          :value="employee.id"
+          :disabled="memberIds(teams.dialog.team).includes(employee.id)"
+        >
+          {{ person(employee) }}
+        </option>
+      </Input>
+      <p v-if="!teams.dialog.member && leader(teams.dialog.team)" class="muted text-sm">
+        This team already has a leader. Edit the team to change the leader.
+      </p>
+      <label v-else class="choice"
+        ><input type="checkbox" v-model="form.is_leader" />Set as team leader</label
+      >
+    </template>
+  </RecordDialog>
+</template>
+<style scoped>
+.teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr));
+  gap: 22px;
+  align-items: start;
+}
+article {
+  padding: var(--space-gutter);
+  overflow-wrap: anywhere;
+}
+header,
+li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header > div:first-of-type {
+  flex: 1;
+}
+.team-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--color-tint);
+  color: var(--color-primary);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.team-icon svg {
+  width: 24px;
+}
+ul {
+  margin: 20px 0;
+  max-height: 360px;
+  overflow: auto;
+}
+li {
+  padding: 14px 0;
+  border-top: 1px solid var(--color-line);
+  justify-content: space-between;
+  font-size: 15px;
+}
+p {
+  font-size: 14px;
+}
+.leader {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  color: var(--color-warning);
+  font-size: 13px;
+}
+.leader svg {
+  width: 15px;
+}
+@media (max-width: 410px) {
+  .team-icon {
+    display: none;
+  }
+}
+</style>

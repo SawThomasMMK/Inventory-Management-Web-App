@@ -1,91 +1,118 @@
+<script setup>
+import { onMounted, onBeforeUnmount, ref, useId } from 'vue'
+import { XMarkIcon } from '@heroicons/vue/24/outline'
+
+defineProps({ title: String, busy: Boolean, wide: Boolean, description: String })
+const emit = defineEmits(['close'])
+const dialog = ref(null)
+const id = useId()
+let trigger
+onMounted(() => {
+  trigger = document.activeElement
+  dialog.value.showModal()
+  dialog.value.querySelector('[data-focus],input:not([type=checkbox]),select')?.focus()
+})
+onBeforeUnmount(() => {
+  dialog.value.close()
+  if (trigger?.isConnected) trigger.focus({ preventScroll: true })
+  else document.querySelector('main h1')?.focus({ preventScroll: true })
+})
+</script>
+
 <template>
   <Teleport to="body">
-    <Transition name="modal">
-      <div v-if="isOpen" class="fixed inset-0 z-50 overflow-y-auto" @click.self="handleClose">
-        <div class="flex items-center justify-center min-h-screen px-4">
-          <!-- Background -->
-          <div class="fixed inset-0 transition-opacity bg-gray-500/75" @click="handleClose" />
-
-          <!-- <span class="hidden sm:inline-block sm:align-middle sm:h-screen"> &#8203; </span> -->
-
-          <!-- Modal -->
-          <div
-            class="relative mx-auto bg-white rounded-lg shadow-xl max-w-lg w-full p-6"
-            @click.stop
+    <dialog
+      ref="dialog"
+      :class="{ wide }"
+      :aria-labelledby="id"
+      :aria-describedby="description ? id + '-desc' : undefined"
+      @cancel.prevent="!busy && emit('close')"
+      @click.self="!busy && emit('close')"
+    >
+      <div class="sheet">
+        <header>
+          <h2 :id="id">{{ title }}</h2>
+          <button
+            type="button"
+            class="icon-btn"
+            aria-label="Close dialog"
+            :disabled="busy"
+            @click="emit('close')"
           >
-            <!-- Header -->
-            <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-              <div class="flex items-start justify-between mb-4">
-                <h3 v-if="title" class="text-lg font-medium text-gray-900">
-                  {{ title }}
-                </h3>
-
-                <button
-                  v-if="showCloseButton"
-                  class="text-gray-400 hover:text-gray-500 focus:outline-none"
-                  @click="handleClose"
-                >
-                  <span class="sr-only">Close</span>
-
-                  <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </svg>
-                </button>
-              </div>
-
-              <div class="mt-2">
-                <slot />
-              </div>
-            </div>
-
-            <!-- Footer -->
-            <div v-if="$slots.footer" class="px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-              <slot name="footer" />
-            </div>
-          </div>
+            <XMarkIcon />
+          </button>
+        </header>
+        <div class="body">
+          <p v-if="description" :id="id + '-desc'" class="muted">{{ description }}</p>
+          <slot />
         </div>
+        <footer v-if="$slots.footer"><slot name="footer" /></footer>
       </div>
-    </Transition>
+    </dialog>
   </Teleport>
 </template>
 
-<script setup>
-const props = defineProps({
-  isOpen: {
-    type: Boolean,
-    default: false,
-  },
-  title: {
-    type: String,
-    default: '',
-  },
-  showCloseButton: {
-    type: Boolean,
-    default: true,
-  },
-})
-
-const emit = defineEmits(['update:isOpen', 'close'])
-
-const handleClose = () => {
-  emit('update:isOpen', false)
-  emit('close')
-}
-</script>
-
 <style scoped>
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.3s ease;
+dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  color: var(--color-ink);
+  border: none;
+  width: min(480px, calc(100% - 28px));
+  max-width: 100%;
+  max-height: calc(100dvh - 28px);
+  border-radius: var(--radius-panel);
+  box-shadow: 0 28px 90px #061d4938;
+  overflow: hidden;
+  animation: pop 0.28s var(--ease);
 }
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
+.wide {
+  width: min(680px, calc(100% - 28px));
+}
+dialog::backdrop {
+  background: #0c1d40a1;
+  backdrop-filter: blur(4px);
+  animation: fade 0.25s;
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 28px);
+}
+header,
+footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 16px var(--space-gutter);
+  flex-wrap: wrap;
+}
+header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-line);
+}
+.body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-gutter);
+  overflow-wrap: anywhere;
+  scroll-padding-block: 18px;
+}
+footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-canvas);
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(18px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
 }
 </style>

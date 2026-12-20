@@ -1,71 +1,45 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import ProjectLayout from '@/layouts/ProjectLayout.vue'
-import Dashboard from '@/pages/Dashboard.vue'
-import Products from '@/pages/Products.vue'
-import Orders from '@/pages/Orders.vue'
-import Customers from '@/pages/Customers.vue'
-import Employees from '@/pages/Employees.vue'
-import Login from '@/pages/Login.vue'
-import Register from '@/pages/Register.vue'
-import ServiceTeams from '@/pages/ServiceTeams.vue'
-import History from '@/pages/History.vue'
+import Landing from '@/pages/Landing.vue'
 
-export default createRouter({
+const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior(to, from, saved) {
+    if (saved) return saved
+    if (to.hash && document.getElementById(to.hash.slice(1)))
+      return {
+        el: to.hash,
+        top: document.querySelector('.site-header')?.offsetHeight || 0,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      }
+    if (to.path !== from.path || from.hash) return { top: 0 }
+  },
   routes: [
-    {
-      path: '/login',
-      name: 'Login',
-      component: Login,
-    },
-    {
-      path: '/register',
-      component: Register,
-    },
+    { path: '/', name: 'Inventory management', component: Landing },
+    { path: '/login', name: 'Login', component: () => import('@/pages/Login.vue') },
+    { path: '/register', name: 'Register', component: () => import('@/pages/Register.vue') },
     {
       path: '/',
       component: ProjectLayout,
       children: [
-        {
-          path: '',
-          redirect: '/login',
-        },
-        {
-          path: 'dashboard',
-          name: 'Dashboard',
-          component: Dashboard,
-        },
-        {
-          path: 'products',
-          name: 'Products',
-          component: Products,
-        },
-        {
-          path: 'orders',
-          name: 'Orders',
-          component: Orders,
-        },
-        {
-          path: 'customers',
-          name: 'Customers',
-          component: Customers,
-        },
-        {
-          path: 'employees',
-          name: 'Employees',
-          component: Employees,
-        },
+        { path: 'dashboard', name: 'Dashboard', component: () => import('@/pages/Dashboard.vue') },
+        { path: 'products', name: 'Products', component: () => import('@/pages/Products.vue') },
+        { path: 'orders', name: 'Orders', component: () => import('@/pages/Orders.vue') },
+        { path: 'customers', name: 'Customers', component: () => import('@/pages/Customers.vue') },
+        { path: 'employees', name: 'Employees', component: () => import('@/pages/Employees.vue') },
         {
           path: 'service-teams',
           name: 'ServiceTeams',
-          component: ServiceTeams,
+          component: () => import('@/pages/ServiceTeams.vue'),
         },
-        {
-          path: 'history',
-          name: 'History',
-          component: History,
-        },
+        { path: 'history', name: 'History', component: () => import('@/pages/History.vue') },
       ],
     },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
+
+router.afterEach((to) => {
+  document.title = (to.name === 'ServiceTeams' ? 'Service teams' : to.name) + ' · Stockflow'
+})
+export default router
