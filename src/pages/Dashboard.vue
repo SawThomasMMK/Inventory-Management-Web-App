@@ -181,11 +181,11 @@ const chartOptions = {
         <li v-for="(entry, index) in stats.recent_activity" :key="index">
           <ClockIcon />
           <div>
-            <strong>{{ entry.customer_name }}</strong>
-            <p class="muted">{{ entry.order_number }}</p>
+            <strong>{{ entry.subject || entry.customer_name }}</strong>
+            <p v-if="entry.order_number" class="muted">{{ entry.order_number }}</p>
           </div>
-          <p>{{ entry.notes }}</p>
-          <span class="muted">{{ dateLabel(entry.service_date) }}</span>
+          <p>{{ entry.notes || entry.activity }}</p>
+          <span class="muted">{{ dateLabel(entry.created_at || entry.service_date) }}</span>
         </li>
       </ul>
     </section>

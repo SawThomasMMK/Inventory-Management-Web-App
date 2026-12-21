@@ -50,7 +50,6 @@ function edit(order = {}) {
   }))
   orders.edit(
     {
-      order_number: order.order_number ?? '',
       order_date: order.order_date?.split('T')[0] || '',
       customer_id: order.customer?.id ?? order.customer_id ?? '',
       order_by: order.order_by ?? '',
@@ -120,7 +119,6 @@ function selectProduct(item, id) {
 
   <RecordDialog :record="orders" wide>
     <div class="pair">
-      <Input label="Order ID" name="order_number" v-model="form.order_number" required />
       <Input label="Order date" name="order_date" type="date" v-model="form.order_date" required />
     </div>
     <Input

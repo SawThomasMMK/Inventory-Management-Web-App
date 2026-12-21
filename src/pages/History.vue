@@ -12,8 +12,10 @@ import Table from '@/components/Table.vue'
 import PageHeader from '@/components/PageHeader.vue'
 const source = useLoader((signal) => list('history', signal))
 const headers = {
+  activity: 'Activity',
+  name: 'Name',
+  created_at: 'Added',
   order_number: 'Order ID',
-  customer_name: 'Customer',
   address: 'Address',
   product: 'Products',
   personnel: 'Setup personnel',
@@ -22,19 +24,35 @@ const headers = {
   amount: 'Amount',
 }
 const rows = computed(() =>
-  (source.data || []).map((item) => ({ ...item, personnel: person(item.handled_by_employee) })),
+  (source.data || []).map((item) => ({
+    ...item,
+    service_date: item.order_number ? (item.order?.order_date || item.service_date) : null,
+    name: item.subject || item.customer_name,
+    personnel: person(item.handled_by || item.handled_by_employee),
+  })),
 )
+const orders = computed(() => {
+  const unique = new Map()
+  for (const row of rows.value) {
+    if (!row.order_number) continue
+    const key = row.order?.id ?? row.order_number
+    if (!unique.has(key)) unique.set(key, row)
+  }
+  return [...unique.values()]
+})
 const stats = computed(() => [
-  ['Total orders', rows.value.length, ClipboardDocumentListIcon, 'orders'],
+  ['Total orders', orders.value.length, ClipboardDocumentListIcon, 'orders'],
   [
     'With setup service',
-    rows.value.filter((row) => row.handled_by_employee).length,
+    orders.value.filter(
+      (row) => row.order?.service_required || row.handled_by || row.handled_by_employee,
+    ).length,
     WrenchScrewdriverIcon,
     'service',
   ],
   [
     'Completed orders',
-    rows.value.filter((row) => row.status === 'completed').length,
+    orders.value.filter((row) => row.status === 'completed').length,
     CheckBadgeIcon,
     'completed',
   ],
@@ -42,8 +60,8 @@ const stats = computed(() => [
 </script>
 <template>
   <PageHeader
-    title="Order history"
-    subtitle="Review previous orders, service assignments, and amounts."
+    title="History"
+    subtitle="Review new orders, customers, products, employees, and service teams."
   />
   <section class="summary" aria-label="Order history totals">
     <article
@@ -57,7 +75,8 @@ const stats = computed(() => [
       <strong>{{ source.data ? value.toLocaleString('en-US') : '—' }}</strong>
     </article>
   </section>
-  <Table title="orders" :source="source" :headers="headers" :rows="rows" status-filter>
+  <Table title="events" :source="source" :headers="headers" :rows="rows" status-filter>
+    <template #cell-created_at="{ value }">{{ dateLabel(value) }}</template>
     <template #cell-amount="{ value }">{{ money(value) }}</template>
     <template #cell-service_date="{ value }">{{ dateLabel(value) }}</template>
   </Table>

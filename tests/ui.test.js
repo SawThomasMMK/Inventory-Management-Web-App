@@ -69,11 +69,15 @@ test('The mobile tour, reduced motion and account link work without the API', as
 
 test('Order history summarizes orders, setup service and completions with animated icons', async (t) => {
   const history = [
+    { activity: 'Customer added', customer_name: 'Alex' },
+    { activity: 'Product added', subject: 'Desk lamp' },
     { order_number: 'ORD-1', handled_by_employee: { first_name: 'Alex' }, status: 'completed' },
     { order_number: 'ORD-2', handled_by_employee: null, status: 'processing' },
     { order_number: 'ORD-3', handled_by_employee: { first_name: 'Sam' }, status: 'completed' },
   ]
   const page = await open(t, '/history', () => ({ json: { data: history } }))
+  await page.getByText('Customer added').waitFor()
+  await page.getByText('Desk lamp').waitFor()
   const summary = page.getByRole('region', { name: 'Order history totals' })
   await summary.getByText('3', { exact: true }).waitFor()
   assert.deepEqual(await summary.locator('.metric strong').allTextContents(), ['3', '2', '2'])
@@ -142,7 +146,7 @@ test('Mobile orders validate service placeholders before saving', async (t) => {
   await page.getByRole('button', { name: 'Add order' }).click()
   const field = (name) => page.locator('dialog[open] [name="' + name + '"]')
   const save = () => page.locator('dialog[open] [type=submit]').click()
-  await field('order_number').fill('ORD-101')
+  assert.equal(await field('order_number').count(), 0)
   await field('order_date').fill('2026-01-10')
   await field('customer_id').selectOption('3')
   await field('items.0.product_id').selectOption('1')
@@ -155,5 +159,18 @@ test('Mobile orders validate service placeholders before saving', async (t) => {
   await save()
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
   assert.equal(submitted.service_team_id, 7)
+  assert.equal(submitted.order_number, undefined)
   assert.equal(submitted.items[0].unit_price, 12)
+})
+
+test('Dashboard shows new orders and customers in recent activity', async (t) => {
+  const recent_activity = [
+    { activity: 'Order created', customer_name: 'Alex', order_number: 'ORD-1' },
+    { activity: 'Customer added', customer_name: 'Jamie' },
+  ]
+  const page = await open(t, '/dashboard', () => ({ json: { recent_activity } }))
+  const entries = page.locator('.activity li')
+  await entries.getByText('Customer added').waitFor()
+  assert.match(await entries.first().textContent(), /Alex.*ORD-1.*Order created/)
+  assert.match(await entries.last().textContent(), /Jamie.*Customer added/)
 })
