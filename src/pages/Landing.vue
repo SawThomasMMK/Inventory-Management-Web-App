@@ -11,7 +11,6 @@ import {
   ChartBarIcon,
   ArrowPathIcon,
 } from '@heroicons/vue/24/outline'
-import { PlayIcon } from '@heroicons/vue/24/solid'
 import Brand from '@/components/Brand.vue'
 import ParcelScene from '@/components/ParcelScene.vue'
 
@@ -150,9 +149,6 @@ onBeforeUnmount(() => {
               <RouterLink to="/register" class="btn large primary"
                 >Get started <ArrowRightIcon
               /></RouterLink>
-              <RouterLink to="/#demo" class="btn large"
-                ><span class="play"><PlayIcon /></span>View demo</RouterLink
-              >
             </div>
           </div>
           <div class="art"><ParcelScene /></div>
@@ -406,18 +402,6 @@ h1 span {
   box-shadow:
     0 6px 16px #2157eb30,
     inset 0 1px 0 #ffffff30;
-}
-.play {
-  width: 21px;
-  height: 21px;
-  border: 1.9px solid;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-}
-.play svg {
-  width: 11px;
-  margin-left: 1px;
 }
 .art {
   margin-right: -6%;

@@ -42,6 +42,7 @@ async function open(t, path, respond, width = 1280) {
 
 test('The mobile tour, reduced motion and account link work without the API', async (t) => {
   const page = await open(t, '/', undefined, 375)
+  assert.equal(await page.getByRole('link', { name: 'View demo' }).count(), 0)
   await page.getByRole('button', { name: 'Pause animation' }).click()
   // The button's own hover transition can still be running after a click.
   const states = await page.locator('.scene').evaluate((el) =>
