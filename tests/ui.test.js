@@ -67,6 +67,26 @@ test('The mobile tour, reduced motion and account link work without the API', as
   await page.waitForURL('**/register')
 })
 
+test('Order history summarizes orders, setup service and completions with animated icons', async (t) => {
+  const history = [
+    { order_number: 'ORD-1', handled_by_employee: { first_name: 'Alex' }, status: 'completed' },
+    { order_number: 'ORD-2', handled_by_employee: null, status: 'processing' },
+    { order_number: 'ORD-3', handled_by_employee: { first_name: 'Sam' }, status: 'completed' },
+  ]
+  const page = await open(t, '/history', () => ({ json: { data: history } }))
+  const summary = page.getByRole('region', { name: 'Order history totals' })
+  await summary.getByText('3', { exact: true }).waitFor()
+  assert.deepEqual(await summary.locator('.metric strong').allTextContents(), ['3', '2', '2'])
+  assert.equal(await summary.locator('.metric svg').count(), 3)
+  assert.equal(
+    await summary
+      .locator('.metric svg')
+      .first()
+      .evaluate((el) => getComputedStyle(el).animationName.startsWith('icon-pop')),
+    true,
+  )
+})
+
 test('Product changes preserve drafts on failure and require deletion confirmation', async (t) => {
   let products = []
   const writes = []
