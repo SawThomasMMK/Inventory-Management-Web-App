@@ -174,3 +174,40 @@ test('Dashboard shows new orders and customers in recent activity', async (t) =>
   assert.match(await entries.first().textContent(), /Alex.*ORD-1.*Order created/)
   assert.match(await entries.last().textContent(), /Jamie.*Customer added/)
 })
+
+test('Mobile product photo previews, saves, and can be removed', async (t) => {
+  let rows = []
+  const page = await open(
+    t,
+    '/products',
+    (_, request) => {
+      if (request.method() !== 'GET') rows = [{ ...request.postDataJSON(), id: 1 }]
+      return { json: { data: rows } }
+    },
+    375,
+  )
+  await page.getByRole('button', { name: 'Add product' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('[name=name]').fill('Photo test')
+  const file = dialog.locator('input[type=file]')
+  await file.setInputFiles({
+    name: 'bad.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('invalid'),
+  })
+  await dialog.getByText(/Could not read/).waitFor()
+  await file.setInputFiles({
+    name: 'photo.png',
+    mimeType: 'image/png',
+    buffer: await page.screenshot(),
+  })
+  await dialog.getByAltText('Product preview').waitFor()
+  await dialog.locator('[type=submit]').click()
+  await page.getByRole('button', { name: 'Edit Photo test' }).click()
+  assert.match(rows[0].image_url, /^data:image\/jpeg;base64,/)
+  assert.ok(rows[0].image_url.length <= 65535)
+  await dialog.getByRole('button', { name: 'Remove' }).click()
+  await dialog.locator('[type=submit]').click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.equal(rows[0].image_url, null)
+})

@@ -7,6 +7,7 @@ import Table from '@/components/Table.vue'
 import RowActions from '@/components/RowActions.vue'
 import RecordDialog from '@/components/RecordDialog.vue'
 import Input from '@/components/Input.vue'
+import ProductPhoto from '@/components/ProductPhoto.vue'
 
 const products = useRecords('products', 'Product')
 const headers = {
@@ -85,12 +86,7 @@ function edit({ id, name = '', description = '', quantity = 0, price = 0, image_
         required
       />
     </div>
-    <Input
-      name="image_url"
-      label="Image URL"
-      v-model="products.form.image_url"
-      placeholder="https://example.com/image.jpg"
-    />
+    <ProductPhoto v-model="products.form.image_url" />
   </RecordDialog>
 </template>
 <style scoped>

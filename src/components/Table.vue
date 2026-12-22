@@ -28,7 +28,7 @@ const filtered = computed(() => {
     if (status.value && status.value !== row.status) return false
     return (
       !needle ||
-      [...Object.keys(props.headers), 'id', 'image_url', 'order_number', ...props.searchKeys].some(
+      [...Object.keys(props.headers), 'id', 'order_number', ...props.searchKeys].some(
         (key) =>
           String(row[key] ?? '')
             .toLowerCase()
